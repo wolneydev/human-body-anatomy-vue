@@ -8,6 +8,7 @@
 import RoadmapNav from '../components/RoadmapNav.vue'
 import Etapa0Problema from '../components/etapas/Etapa0Problema.vue'
 import Etapa1Nascimento from '../components/etapas/Etapa1Nascimento.vue'
+import Etapa2Reatividade from '../components/etapas/Etapa2Reatividade.vue'
 import { ETAPAS } from '../roadmap.js'
 </script>
 
@@ -26,6 +27,7 @@ import { ETAPAS } from '../roadmap.js'
 
     <Etapa0Problema />
     <Etapa1Nascimento />
+    <Etapa2Reatividade />
   </main>
 </template>
 

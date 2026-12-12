@@ -1,0 +1,43 @@
+{
+ "width": 600,
+ "height": 400,
+ "fig": 2,
+ "receptores": [
+  "render do template",
+  "computed faixa",
+  "computed combustível"
+ ],
+ "bicos": [
+  [
+   246.6,
+   153.3
+  ],
+  [
+   300,
+   180.1
+  ],
+  [
+   353.4,
+   206.8
+  ]
+ ],
+ "alvos": [
+  [
+   249.3,
+   178.2
+  ],
+  [
+   302.7,
+   204.9
+  ],
+  [
+   356.1,
+   231.6
+  ]
+ ],
+ "elipseReceptor": [
+  6.8,
+  3.4
+ ],
+ "raioVesicula": 2.9
+}
