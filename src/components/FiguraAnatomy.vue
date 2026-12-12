@@ -5,7 +5,7 @@
   Regra KISS → a arte estática vem pronta (SVG da anatomy); o Vue só desenha o que muda
 -->
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 // CSS do kit da anatomy (tokens de cor, card, legenda). Global de propósito: o SVG injetado usa estas classes.
 import '../../figuras/kit/iso.css'
 
@@ -32,22 +32,46 @@ let ultimo = 0
 let relogio = 0
 let visivel = false
 let observador = null
-let calmo = false
 let midia = null
 const partes = {}
+
+// O sistema pede menos movimento? (Windows: "Efeitos de animação" desligado; macOS: "Reduzir movimento")
+const sistemaCalmo = ref(false)
+// Escolha do leitor, lembrada entre visitas: "animar mesmo assim".
+const forcarMovimento = ref(localStorage.getItem('corpo-reativo:animar') === 'sim')
+const calmo = () => sistemaCalmo.value && !forcarMovimento.value
+
+// Coleta as peças móveis (data-parte) do SVG injetado. Roda de novo se o SVG mudar
+// (por exemplo, no HMR depois de reconstruir a figura): senão as refs apontariam para nós soltos.
+function coletarPartes() {
+  for (const chave of Object.keys(partes)) delete partes[chave]
+  // Uso LEGÍTIMO de template ref: a busca fica restrita ao nosso próprio ref (nunca ao document).
+  for (const el of arte.value.querySelectorAll('[data-parte]')) partes[el.dataset.parte] = el
+}
+
+let erroAvisado = false
+function desenhar(dt, quieto) {
+  try {
+    props.animar?.({ dt, t: relogio, partes, calmo: quieto })
+  } catch (erro) {
+    // Um erro num quadro não pode matar o loop em silêncio.
+    if (!erroAvisado) console.error(`[Fig ${props.fig}] erro em animar():`, erro)
+    erroAvisado = true
+  }
+}
 
 function tick(agora) {
   const dt = ultimo ? Math.min((agora - ultimo) / 1000, 1 / 20) : 1 / 60
   ultimo = agora
   relogio += dt
-  props.animar?.({ dt, t: relogio, partes, calmo: false })
-  quadro = visivel && !calmo ? requestAnimationFrame(tick) : 0
+  desenhar(dt, false)
+  quadro = visivel && !calmo() ? requestAnimationFrame(tick) : 0
 }
 
 function ligar() {
-  if (calmo) {
+  if (calmo()) {
     // prefers-reduced-motion: um quadro parado, já no estado final.
-    props.animar?.({ dt: 1, t: relogio, partes, calmo: true })
+    desenhar(1, true)
     return
   }
   if (!quadro && visivel) {
@@ -56,20 +80,27 @@ function ligar() {
   }
 }
 
-function aoMudarMovimento() {
-  calmo = midia.matches
+function reiniciar() {
   if (quadro) cancelAnimationFrame(quadro)
   quadro = 0
   ligar()
 }
 
-onMounted(() => {
-  // Uso LEGÍTIMO de template ref: a anatomy marcou as peças móveis com data-parte.
-  // A busca fica restrita ao nosso próprio ref (nunca ao document) e acontece uma vez só.
-  for (const el of arte.value.querySelectorAll('[data-parte]')) partes[el.dataset.parte] = el
+function aoMudarMovimento() {
+  sistemaCalmo.value = midia.matches
+  reiniciar()
+}
 
+function animarMesmoAssim() {
+  forcarMovimento.value = !forcarMovimento.value
+  localStorage.setItem('corpo-reativo:animar', forcarMovimento.value ? 'sim' : 'nao')
+  reiniciar()
+}
+
+onMounted(() => {
+  coletarPartes()
   midia = matchMedia('(prefers-reduced-motion: reduce)')
-  calmo = midia.matches
+  sistemaCalmo.value = midia.matches
   midia.addEventListener('change', aoMudarMovimento)
 
   // Pausa quando a figura sai da tela: o template ref é o alvo do IntersectionObserver.
@@ -84,11 +115,20 @@ onMounted(() => {
   ligar()
 })
 
+watch(
+  () => props.src,
+  async () => {
+    await nextTick() // espera o v-html trocar o SVG
+    coletarPartes()
+    reiniciar()
+  },
+)
+
 // Com reduced motion não há loop: quando o estado (readout) muda, desenha um novo quadro parado.
 watch(
   () => props.readout,
   () => {
-    if (calmo) props.animar?.({ dt: 1, t: relogio, partes, calmo: true })
+    if (calmo()) desenhar(1, true)
   },
   { flush: 'post' },
 )
@@ -116,6 +156,10 @@ const amostra = (marca) => {
         <!-- readout ao vivo: texto vindo de computed do pai -->
         <span class="iso-plate-corner" data-corner="readout" aria-live="polite">{{ readout }}</span>
       </div>
+      <!-- Aviso visível: sem ele, reduced motion parece "animação quebrada" -->
+      <button v-if="sistemaCalmo" class="movimento" :aria-pressed="forcarMovimento" @click="animarMesmoAssim">
+        {{ forcarMovimento ? '❚❚ parar animação' : '▶ movimento reduzido · animar mesmo assim' }}
+      </button>
       <div ref="palco" class="palco">
         <!-- arte estática gerada pela anatomy (pintada de trás para frente no build) -->
         <div ref="arte" class="arte" v-html="src" />
@@ -146,6 +190,20 @@ const amostra = (marca) => {
 }
 .palco {
   position: relative;
+}
+.movimento {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 10px;
+  background: #1a1a1a;
+  color: var(--anatomy-text);
+  border: 1px solid var(--anatomy-lo);
+  white-space: nowrap;
 }
 .camada {
   position: absolute;

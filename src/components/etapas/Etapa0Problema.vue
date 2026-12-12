@@ -111,8 +111,8 @@ const pulsos = {} // template refs (função): <circle> do pulso de cada cabo
 const lampadas = {} // template refs: brilho de cada lâmpada
 const halos = {}
 let agora = 0
-let ultimaAcao = 0
-let ultimoTour = 0
+let ultimaAcao = -6 // o tour ocioso já começa ao abrir a página
+let ultimoTour = -3
 
 function pulsar(ids, doTour = false) {
   if (!doTour) ultimaAcao = agora
