@@ -11,7 +11,15 @@ const dir = join(import.meta.dirname, "..", "figuras", nome);
 const skill = join(process.env.HOME, ".claude/skills/anatomy/scripts");
 const libs = process.env.ANATOMY_LIBS;
 const env = { ...process.env, ...(libs && existsSync(libs) ? { LD_LIBRARY_PATH: libs } : {}) };
-const run = (args) => execFileSync("node", args, { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+let falhou = false;
+const run = (args) => {
+  try {
+    return execFileSync("node", args, { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (erro) {
+    falhou = true; // audit ou lines falhou: mostra a saída em vez de quebrar
+    return `${erro.stdout ?? ""}${erro.stderr ?? ""}`;
+  }
+};
 mkdirSync(join(dir, "shots"), { recursive: true });
 
 const audit = run(["build.mjs", "--audit"]);
@@ -21,3 +29,7 @@ console.log(run([join(skill, "capture.mjs"), "preview.html", "--out", "shots/des
 console.log(run([join(skill, "capture.mjs"), "preview.html", "--out", "shots/390.png", "--width", "390"]).trim());
 const zooms = process.argv.slice(3).filter((a) => /^\d/.test(a));
 zooms.forEach((z, i) => console.log(run([join(skill, "capture.mjs"), "preview.html", "--out", `shots/zoom-${i + 1}.png`, "--zoom", z]).trim()));
+if (falhou) {
+  console.log("verificação: FALHOU (veja acima)");
+  process.exitCode = 1;
+}
